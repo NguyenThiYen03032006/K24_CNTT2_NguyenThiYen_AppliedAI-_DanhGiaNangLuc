@@ -1,5 +1,8 @@
 package vn.rikkei.jobmatch.job;
 
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -11,6 +14,8 @@ import vn.rikkei.jobmatch.common.ResourceNotFoundException;
 @Service
 @Transactional(readOnly = true)
 public class JobService {
+
+    private static final List<String> ORDERED_LEVELS = List.of("INTERN", "FRESHER", "JUNIOR", "MIDDLE");
 
     private final JobRepository jobRepository;
 
@@ -31,5 +36,29 @@ public class JobService {
     public JobResponse getById(Long id) {
         return jobRepository.findById(id).map(JobResponse::from)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tin tuyển dụng id=" + id));
+    }
+
+    public JobStatsResponse getStats() {
+        Map<String, Long> openJobsByLevel = toLevelCountMap(jobRepository.countOpenJobsByLevel());
+        Map<String, Long> applicationsByLevel = toLevelCountMap(jobRepository.countApplicationsByJobLevel());
+
+        List<JobStatsResponse.LevelStats> byLevel = ORDERED_LEVELS.stream()
+                .map(level -> new JobStatsResponse.LevelStats(
+                        level,
+                        openJobsByLevel.getOrDefault(level, 0L),
+                        applicationsByLevel.getOrDefault(level, 0L)
+                ))
+                .toList();
+        return new JobStatsResponse(byLevel);
+    }
+
+    private Map<String, Long> toLevelCountMap(List<JobRepository.LevelCount> counts) {
+        Map<String, Long> map = new HashMap<>();
+        for (JobRepository.LevelCount lc : counts) {
+            if (lc.getLevel() != null) {
+                map.merge(lc.getLevel().trim().toUpperCase(), lc.getCount(), Long::sum);
+            }
+        }
+        return map;
     }
 }

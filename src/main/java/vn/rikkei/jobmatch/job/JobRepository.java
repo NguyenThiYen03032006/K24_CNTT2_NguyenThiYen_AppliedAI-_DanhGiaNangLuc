@@ -9,10 +9,22 @@ import org.springframework.data.repository.query.Param;
 
 public interface JobRepository extends JpaRepository<Job, Long> {
 
-    /** level, skill null nghĩa là không lọc. */
-    @Query("select j from Job j where (:level is null or j.level = :level) "
-            + "and (:skill is null or j.skills = :skill)")
+    /** Chỉ tìm tin OPEN; level, skill null nghĩa là không lọc. */
+    @Query("select j from Job j where j.status = 'OPEN' "
+            + "and (:level is null or j.level = :level) "
+            + "and (:skill is null or lower(j.skills) like lower(concat('%', :skill, '%')))")
     Page<Job> search(@Param("level") String level, @Param("skill") String skill, Pageable pageable);
 
     List<Job> findByStatusOrderByIdAsc(String status);
+
+    @Query("select j.level as level, count(j) as count from Job j where j.status = 'OPEN' group by j.level")
+    List<LevelCount> countOpenJobsByLevel();
+
+    @Query("select j.level as level, count(a) as count from JobApplication a join a.job j group by j.level")
+    List<LevelCount> countApplicationsByJobLevel();
+
+    interface LevelCount {
+        String getLevel();
+        long getCount();
+    }
 }
